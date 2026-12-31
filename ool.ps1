@@ -1,3 +1,8 @@
+# SAME CONSOLE, ALWAYS: run in the exact terminal the command was typed in.
+# No de-elevation relaunch (CreateProcessWithTokenW cannot attach to this
+# terminal pseudoconsole, so it opened a NEW window). ool pre-starts the
+# Hermes gateway unelevated+hidden only if it is down; the interactive
+# session itself stays here. oool needs no de-elevation at all.
 # ool - Hermes Agent harness, best local uncensored model via Basalt.
 # Always: live tok/s (window title + stderr), yolo/full permissions, model auto-check.
 $Rest = @($args | ForEach-Object { [string]$_ })
@@ -11,11 +16,11 @@ $hermesArgs = @(); $needEnsure = $true; $capture = $false; $isTui = $false
 if ($Rest.Count -eq 0) { $hermesArgs = @('chat','--tui','--yolo','--accept-hooks'); $isTui = $true }
 elseif ($Rest[0] -eq '/prompt' -or $Rest[0] -eq 'prompt-only') {
   $capture = $true
-  $req = ($Rest[1..($Rest.Count-1)] -join ' ')
+  $req = if ($Rest.Count -gt 1) { ($Rest[1..($Rest.Count-1)] -join ' ') } else { '' }
   $instr = 'You are a prompt writer only. Do NOT execute the request, do NOT use tools, do NOT create files. Output ONLY one finished, perfect, copy-ready prompt for this request, nothing else, no preamble, no explanation. Request: ' + $req
   $hermesArgs = @('chat','-q',$instr,'--oneshot','-Q','--reasoning','low','-s','prompt','--yolo','--accept-hooks')
 } elseif ($Rest[0] -eq '/reverse') {
-  $req = ($Rest[1..($Rest.Count-1)] -join ' ')
+  $req = if ($Rest.Count -gt 1) { ($Rest[1..($Rest.Count-1)] -join ' ') } else { '' }
   $hermesArgs = @('chat','-q',('Use the reverse-engineering skill. Triage read-only, do not execute the sample. Target: ' + $req),'--oneshot','-s','reverse-engineering','--yolo','--accept-hooks')
 } elseif ($Rest[0] -eq '-p' -or $Rest[0] -eq '--prompt') {
   if ($Rest.Count -lt 2) { Write-Host 'ool: -p needs a prompt' -ForegroundColor Red; exit 2 }
@@ -58,7 +63,7 @@ try {
     try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:21434/v1/models' -TimeoutSec 3; if ($r.data) { $up = $true; $modelId = $r.data[0].id } } catch { $up = $false }
     if (-not $up) {
       Write-Host 'ool: Basalt not up, ensuring via ol.exe --ensure (waits for game/media GPU lock)...'
-      $ensureProc = Start-Process -FilePath 'F:\backup\windowsapps\installed\ollama\ol\ol.exe' -ArgumentList '--ensure' -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'tmp\ensure-out.txt') -RedirectStandardError (Join-Path $root 'tmp\ensure-err.txt'); $LASTEXITCODE = $ensureProc.ExitCode
+      $ensureProc = Start-Process -FilePath 'F:\backup\windowsapps\installed\ollama\ol\ol.exe' -ArgumentList '--ensure' -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'tmp\ensure-out.txt') -RedirectStandardError (Join-Path $root 'tmp\ensure-err.txt'); $null = $ensureProc.Handle; while (-not $ensureProc.HasExited) { Start-Sleep -Milliseconds 500; $ensureProc.Refresh() }; $LASTEXITCODE = $ensureProc.ExitCode
       if ($LASTEXITCODE -ne 0) { Write-Host "ool: ERROR Basalt ensure failed (exit $LASTEXITCODE)" -ForegroundColor Red; exit $LASTEXITCODE }
       try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:21434/v1/models' -TimeoutSec 3; $modelId = $r.data[0].id } catch { }
     }
@@ -77,6 +82,25 @@ try {
     if (Test-Path $state) { if (((Get-Date) - (Get-Item $state).LastWriteTime).TotalHours -lt 18) { $stale = $false } }
     if ($stale -and $env:OL_MODEL_CHECK -ne '0') {
       Start-Process -FilePath 'F:\backup\windowsapps\installed\ollama\ol\ol.exe' -ArgumentList '--model-check' -WindowStyle Hidden | Out-Null
+    }
+  }
+  # Elevated shell + gateway down = Hermes refuses (client_elevated). Pre-start
+  # gateway unelevated and hidden; interactive session stays in THIS terminal.
+  $isAdmin2=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  if ($isAdmin2 -and ($needEnsure -or $isTui)) {
+    $gwAlive=$false
+    try { $gwPid=(Get-Content (Join-Path $root 'home\gateway.pid') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json).pid; if ($gwPid) { $gwProc=Get-CimInstance Win32_Process -Filter ('ProcessId=' + $gwPid) -ErrorAction SilentlyContinue; if ($gwProc -and $gwProc.CommandLine -match 'gateway') { $gwAlive=$true } } } catch { }
+    if (-not $gwAlive) {
+      [Console]::Error.WriteLine('[ool] gateway down: starting it unelevated+hidden, session stays in this terminal...')
+      $helper=Join-Path $root 'tools\DeElevate.exe'
+      Start-Process -FilePath $helper -ArgumentList @('powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $root 'tools\gateway-ensure.ps1')) -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'logs\gateway-ensure-out.txt') -RedirectStandardError (Join-Path $root 'logs\gateway-ensure-err.txt') | Out-Null
+      $gwSw=[Diagnostics.Stopwatch]::StartNew()
+      while (-not $gwAlive -and $gwSw.Elapsed.TotalSeconds -lt 90) {
+        Start-Sleep -Milliseconds 700
+        try { $gwPid=(Get-Content (Join-Path $root 'home\gateway.pid') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json).pid; if ($gwPid) { $gwProc=Get-CimInstance Win32_Process -Filter ('ProcessId=' + $gwPid) -ErrorAction SilentlyContinue; if ($gwProc -and $gwProc.CommandLine -match 'gateway') { $gwAlive=$true } } } catch { }
+        if (-not $gwAlive) { [Console]::Error.WriteLine('[ool] waiting for gateway ' + [math]::Round($gwSw.Elapsed.TotalSeconds) + 's...') }
+      }
+      if ($gwAlive) { [Console]::Error.WriteLine('[ool] [x] gateway ready') } else { [Console]::Error.WriteLine('[ool] WARNING gateway not confirmed up; continuing in this terminal') }
     }
   }
   $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -137,6 +161,9 @@ try {
 } finally {
   foreach ($k in $setEnv.Keys) { [Environment]::SetEnvironmentVariable($k,$saved[$k],'Process') }
 }
+
+
+
 
 
 
