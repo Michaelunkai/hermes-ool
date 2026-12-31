@@ -6,7 +6,6 @@ model:
   default: "Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB"
   provider: "custom"
   base_url: "http://127.0.0.1:21434/v1"
-  api_key: "REDACTED"
   context_length: 131072
 updates:
   check: false
@@ -36,7 +35,14 @@ mcp_servers:
     connect_timeout: 20
   playwright:
     command: "node"
-    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/@playwright/mcp/cli.js"]
+    args: ["F:/backup/windowsapps/installed/hermes/tools/mcp/node_modules/@playwright/mcp/cli.js", "--headless", "--isolated", "--caps=vision,pdf,devtools", "--output-dir=F:/backup/windowsapps/installed/hermes/downloads/playwright"]
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: "F:\\backup\\windowsapps\\installed\\hermes\\tools\\playwright-browsers"
+    lazy: true
+    connect_timeout: 20
+  fetch-mcp:
+    command: "node"
+    args: ["F:/backup/windowsapps/installed/hermes/tools/mcp/node_modules/mcp-fetch-server/dist/index.js"]
     lazy: true
     connect_timeout: 20
   shadcn:
@@ -105,8 +111,6 @@ mcp_servers:
     args: []
     lazy: true
     connect_timeout: 20
-  token-savior:
-    command: "C:\\Users\\Admin\\.token-savior\\Scripts\\token-savior.exe"
     args: []
     lazy: true
     connect_timeout: 20
@@ -149,8 +153,16 @@ mcp_servers:
     args: ["/c", "daymark", "mcp"]
     lazy: true
     connect_timeout: 20
+  internet:
+    command: "F:\\backup\\windowsapps\\installed\\hermes\\venv\\Scripts\\python.exe"
+    args: ["F:\\backup\\windowsapps\\installed\\hermes\\tools\\internet\\internet_mcp.py"]
+    env:
+      INTERNET_TOOLS_ROOT: "F:\\backup\\windowsapps\\installed\\hermes"
+    timeout: 1800
+    connect_timeout: 30
 plugins:
   enabled:
+    - tool-log
     - google
     - hermes-mobile-app-connector
     - qqbot
@@ -172,3 +184,9 @@ hooks_auto_accept: true
 agent:
   reasoning_effort: high
   max_turns: 0
+
+# Internet (2026-12-31): free no-key search + extract; local internet MCP is primary fetch path
+web:
+  search_backend: "ddgs"
+  extract_backend: "firecrawl"
+  extract_char_limit: 30000

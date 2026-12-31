@@ -1,9 +1,9 @@
-﻿# ool - Hermes Agent harness, best local uncensored model via Basalt.
+# ool - Hermes Agent harness, best local uncensored model via Basalt.
 # Always: live tok/s (window title + stderr), yolo/full permissions, model auto-check.
 $Rest = @($args | ForEach-Object { [string]$_ })
 $root = 'F:\backup\windowsapps\installed\hermes'
 $hermesExe = Join-Path $root 'venv\Scripts\hermes.exe'
-$env:PATH = (Join-Path $root 'tools\bin') + ';' + $env:PATH
+$env:PATH = (Join-Path $root 'tools\bin') + ';' + (Join-Path $root 'venv\Scripts') + ';' + $env:PATH
 if (-not (Test-Path $hermesExe)) { Write-Host "ool: ERROR hermes.exe missing at $hermesExe" -ForegroundColor Red; exit 2 }
 $known = @('chat','model','moa','fallback','worktree','browser','secrets','egress','migrate','codex-runtime','gateway','proxy','lsp','setup','whatsapp','whatsapp-cloud','slack','send','logout','auth','status','pause','resume','cron','webhook','peer','portal','kanban','project','hooks','doctor','verify','security','approvals','dump','debug','backup','checkpoints','import','cloud','config','skin','console','pairing','skills','bundles','machines','plugins','curator','pets','clipboard','journey','memory','tools','computer-use','mcp','connectors','connector-transfer','sessions','insights','usage','monitoring','vault','update','uninstall','acp','profile','completion','dashboard','serve','webapp','desktop','gui','logs','prompt-size')
 $noEnsure = @('--version','-V','--help','-h','status','doctor','config','mcp','skills','tools','sessions','logs','dump','prompt-size','completion','update','uninstall','backup','import','checkpoints','pairing','auth','logout','skin','bundles','plugins','curator','pets','journey','memory','insights','usage','monitoring','vault','approvals','security','verify','worktree','project','machines','connectors','connector-transfer','hooks','cron','kanban','profile','secrets','egress','migrate','codex-runtime','lsp','browser','clipboard','console','model','moa','fallback','cloud','peer','portal','send','pause','resume')
@@ -38,6 +38,10 @@ $setEnv = @{
   'TEMP' = (Join-Path $root 'tmp'); 'TMP' = (Join-Path $root 'tmp')
   'LOCALAPPDATA' = (Join-Path $root 'appdata-local'); 'APPDATA' = (Join-Path $root 'appdata-roaming')
   'PYTHONUTF8' = '1'; 'HERMES_TUI' = '1'; 'HERMES_YOLO_MODE' = '1'; 'HERMES_ACCEPT_HOOKS' = '1'
+  'PLAYWRIGHT_BROWSERS_PATH' = (Join-Path $root 'tools\playwright-browsers')
+  'INTERNET_TOOLS_ROOT' = $root; 'npm_config_cache' = (Join-Path $root 'npm-cache')
+  'HF_HOME' = (Join-Path $root 'hf-cache'); 'XDG_CACHE_HOME' = (Join-Path $root 'xdg-cache')
+  'PIP_CACHE_DIR' = (Join-Path $root 'pip-cache')
 }
 foreach ($k in $setEnv.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k,'Process'); [Environment]::SetEnvironmentVariable($k,$setEnv[$k],'Process') }
 function Get-LiveTokS {
@@ -54,7 +58,7 @@ try {
     try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:21434/v1/models' -TimeoutSec 3; if ($r.data) { $up = $true; $modelId = $r.data[0].id } } catch { $up = $false }
     if (-not $up) {
       Write-Host 'ool: Basalt not up, ensuring via ol.exe --ensure (waits for game/media GPU lock)...'
-      & 'F:\backup\windowsapps\installed\ollama\ol\ol.exe' --ensure
+      $ensureProc = Start-Process -FilePath 'F:\backup\windowsapps\installed\ollama\ol\ol.exe' -ArgumentList '--ensure' -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'tmp\ensure-out.txt') -RedirectStandardError (Join-Path $root 'tmp\ensure-err.txt'); $LASTEXITCODE = $ensureProc.ExitCode
       if ($LASTEXITCODE -ne 0) { Write-Host "ool: ERROR Basalt ensure failed (exit $LASTEXITCODE)" -ForegroundColor Red; exit $LASTEXITCODE }
       try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:21434/v1/models' -TimeoutSec 3; $modelId = $r.data[0].id } catch { }
     }
@@ -100,7 +104,8 @@ try {
     Start-Sleep -Milliseconds 700
     $proc.Refresh()
   }
-  $code = $proc.ExitCode
+  # lessons auto-review: learn from this session tool logs (sanitized, non-blocking)
+  try { Start-Process -FilePath (Join-Path $root 'venv\Scripts\pythonw.exe') -ArgumentList @((Join-Path $root 'tools\internet\lessons_review.py'), $root) -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'lessons\review-out.txt') -RedirectStandardError (Join-Path $root 'lessons\review-err.txt') | Out-Null } catch { }  $code = $proc.ExitCode
   $toks = Get-LiveTokS
   if ($toks) { try { $host.UI.RawUI.WindowTitle = 'ool Hermes | ' + $toks } catch { } }
   [Console]::Error.WriteLine('ool: ' + [math]::Round($sw.Elapsed.TotalSeconds,1) + 's, ' + $toks)
@@ -108,4 +113,6 @@ try {
 } finally {
   foreach ($k in $setEnv.Keys) { [Environment]::SetEnvironmentVariable($k,$saved[$k],'Process') }
 }
+
+
 

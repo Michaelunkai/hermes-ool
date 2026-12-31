@@ -48,3 +48,19 @@ config.yaml so startup never waits on a git ls-remote check.
 ## Uninstall
 Remove the `ool` function lines from both profiles (backups in profile-backups\)
 and delete this folder. Nothing on C:, nothing on boot.
+
+## Internet stack (2026-12-31 perfection pass)
+- Built-in web: search_backend=ddgs (no key), extract_backend=firecrawl, 30k char limit.
+- internet MCP (eager, 30th MCP): web_search (ddgs multi-backend fallback),
+  web_fetch (trafilatura/PDF), rss_fetch, media_info, media_download
+  (yt-dlp/gallery-dl/aria2c/direct) - tools\internet\internet_mcp.py
+- Skill: home\skills\web\internet (routing + execute_code quoting guidance);
+  same routing appended to home\SOUL.md so every default session has it.
+- tools\bin: aria2c 1.37.0 (official zip, SHA256 verified), gallery-dl.cmd,
+  yt-dlp 2026.12.12, ffmpeg/ffprobe, N_m3u8DL-RE (authorized manifests only).
+- venv pkgs: ddgs, trafilatura, feedparser, gallery-dl, yt-dlp, bs4,
+  markdownify, pypdf, readability-lxml.
+- Playwright MCP: headless+isolated+caps vision/pdf/devtools, bundled chromium
+  in tools\playwright-browsers (PLAYWRIGHT_BROWSERS_PATH set by ool.ps1 + MCP env).
+- Downloads default: hermes\downloads. Legitimate public/authorized content only.
+- Backups: config.yaml.bak-internet-*, ool.ps1.bak-internet-*, SOUL.md.bak-internet-*
