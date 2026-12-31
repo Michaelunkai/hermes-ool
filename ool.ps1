@@ -1,4 +1,4 @@
-# ool - Hermes Agent harness, best local uncensored model via Basalt.
+﻿# ool - Hermes Agent harness, best local uncensored model via Basalt.
 # Always: live tok/s (window title + stderr), yolo/full permissions, model auto-check.
 $Rest = @($args | ForEach-Object { [string]$_ })
 $root = 'F:\backup\windowsapps\installed\hermes'
@@ -23,6 +23,13 @@ elseif ($Rest[0] -eq '/prompt' -or $Rest[0] -eq 'prompt-only') {
 elseif ($known -contains $Rest[0]) { $hermesArgs = $Rest; if ($noEnsure -contains $Rest[0]) { $needEnsure = $false }; if ($Rest[0] -eq 'chat') { $hermesArgs = $Rest + @('--yolo','--accept-hooks'); if ($Rest -contains '--tui') { $isTui = $true } } }
 elseif ($Rest[0].StartsWith('-')) { $hermesArgs = $Rest; if ($noEnsure -contains $Rest[0]) { $needEnsure = $false } }
 else { $hermesArgs = @('--yolo','--accept-hooks','-z', ($Rest -join ' ')) }
+# tool-log tailer: sanitized tool-failure log, covers running sessions
+try {
+  $tailPid = "$root\logs\tool-log-tail.pid"
+  $alive = $false
+  if (Test-Path $tailPid) { $p = Get-Content $tailPid -ErrorAction SilentlyContinue; if ($p -and (Get-Process -Id $p -ErrorAction SilentlyContinue)) { $alive = $true } }
+  if (-not $alive) { Start-Process -FilePath (Join-Path $root 'venv\Scripts\pythonw.exe') -ArgumentList (Join-Path $root 'logs\tool-log-tail.py') -WindowStyle Hidden | Out-Null }
+} catch { }
 $saved = @{}
 $setEnv = @{
   'HERMES_HOME' = (Join-Path $root 'home'); 'UV_CACHE_DIR' = (Join-Path $root 'uv-cache')
@@ -100,3 +107,4 @@ try {
 } finally {
   foreach ($k in $setEnv.Keys) { [Environment]::SetEnvironmentVariable($k,$saved[$k],'Process') }
 }
+

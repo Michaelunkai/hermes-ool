@@ -1,0 +1,7 @@
+name: tool-log
+version: 1.0.0
+description: "Sanitized structured tool-event JSONL log (tool/cmd type/status/duration/error class only, no prompts or content) at hermes/logs/tool-events.jsonl, rotated 5MB x3."
+provides_hooks:
+  - post_tool_call
+  - on_session_start
+  - on_session_end
