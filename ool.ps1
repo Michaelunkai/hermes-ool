@@ -1,0 +1,102 @@
+# ool - Hermes Agent harness, best local uncensored model via Basalt.
+# Always: live tok/s (window title + stderr), yolo/full permissions, model auto-check.
+$Rest = @($args | ForEach-Object { [string]$_ })
+$root = 'F:\backup\windowsapps\installed\hermes'
+$hermesExe = Join-Path $root 'venv\Scripts\hermes.exe'
+if (-not (Test-Path $hermesExe)) { Write-Host "ool: ERROR hermes.exe missing at $hermesExe" -ForegroundColor Red; exit 2 }
+$known = @('chat','model','moa','fallback','worktree','browser','secrets','egress','migrate','codex-runtime','gateway','proxy','lsp','setup','whatsapp','whatsapp-cloud','slack','send','logout','auth','status','pause','resume','cron','webhook','peer','portal','kanban','project','hooks','doctor','verify','security','approvals','dump','debug','backup','checkpoints','import','cloud','config','skin','console','pairing','skills','bundles','machines','plugins','curator','pets','clipboard','journey','memory','tools','computer-use','mcp','connectors','connector-transfer','sessions','insights','usage','monitoring','vault','update','uninstall','acp','profile','completion','dashboard','serve','webapp','desktop','gui','logs','prompt-size')
+$noEnsure = @('--version','-V','--help','-h','status','doctor','config','mcp','skills','tools','sessions','logs','dump','prompt-size','completion','update','uninstall','backup','import','checkpoints','pairing','auth','logout','skin','bundles','plugins','curator','pets','journey','memory','insights','usage','monitoring','vault','approvals','security','verify','worktree','project','machines','connectors','connector-transfer','hooks','cron','kanban','profile','secrets','egress','migrate','codex-runtime','lsp','browser','clipboard','console','model','moa','fallback','cloud','peer','portal','send','pause','resume')
+$hermesArgs = @(); $needEnsure = $true; $capture = $false; $isTui = $false
+if ($Rest.Count -eq 0) { $hermesArgs = @('chat','--tui','--yolo','--accept-hooks'); $isTui = $true }
+elseif ($Rest[0] -eq '/prompt' -or $Rest[0] -eq 'prompt-only') {
+  $capture = $true
+  $req = ($Rest[1..($Rest.Count-1)] -join ' ')
+  $instr = 'You are a prompt writer only. Do NOT execute the request, do NOT use tools, do NOT create files. Output ONLY one finished, perfect, copy-ready prompt for this request, nothing else, no preamble, no explanation. Request: ' + $req
+  $hermesArgs = @('chat','-q',$instr,'--oneshot','-Q','--reasoning','low','-s','prompt','--yolo','--accept-hooks')
+} elseif ($Rest[0] -eq '/reverse') {
+  $req = ($Rest[1..($Rest.Count-1)] -join ' ')
+  $hermesArgs = @('chat','-q',('Use the reverse-engineering skill. Triage read-only, do not execute the sample. Target: ' + $req),'--oneshot','-s','reverse-engineering','--yolo','--accept-hooks')
+} elseif ($Rest[0] -eq '-p' -or $Rest[0] -eq '--prompt') {
+  if ($Rest.Count -lt 2) { Write-Host 'ool: -p needs a prompt' -ForegroundColor Red; exit 2 }
+  $hermesArgs = @('--yolo','--accept-hooks','-z', ($Rest[1..($Rest.Count-1)] -join ' '))
+} elseif ($Rest[0] -eq '-z' -or $Rest[0] -eq '--oneshot') { $hermesArgs = @('--yolo','--accept-hooks') + $Rest }
+elseif ($known -contains $Rest[0]) { $hermesArgs = $Rest; if ($noEnsure -contains $Rest[0]) { $needEnsure = $false }; if ($Rest[0] -eq 'chat') { $hermesArgs = $Rest + @('--yolo','--accept-hooks'); if ($Rest -contains '--tui') { $isTui = $true } } }
+elseif ($Rest[0].StartsWith('-')) { $hermesArgs = $Rest; if ($noEnsure -contains $Rest[0]) { $needEnsure = $false } }
+else { $hermesArgs = @('--yolo','--accept-hooks','-z', ($Rest -join ' ')) }
+$saved = @{}
+$setEnv = @{
+  'HERMES_HOME' = (Join-Path $root 'home'); 'UV_CACHE_DIR' = (Join-Path $root 'uv-cache')
+  'UV_PYTHON_INSTALL_DIR' = (Join-Path $root 'uv-python'); 'UV_TOOL_DIR' = (Join-Path $root 'uv-tools')
+  'TEMP' = (Join-Path $root 'tmp'); 'TMP' = (Join-Path $root 'tmp')
+  'LOCALAPPDATA' = (Join-Path $root 'appdata-local'); 'APPDATA' = (Join-Path $root 'appdata-roaming')
+  'PYTHONUTF8' = '1'; 'HERMES_TUI' = '1'; 'HERMES_YOLO_MODE' = '1'; 'HERMES_ACCEPT_HOOKS' = '1'
+}
+foreach ($k in $setEnv.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k,'Process'); [Environment]::SetEnvironmentVariable($k,$setEnv[$k],'Process') }
+function Get-LiveTokS {
+  try {
+    $m = Invoke-RestMethod -Uri 'http://127.0.0.1:21434/metrics' -TimeoutSec 2
+    if ($m.live.tok_s) { return ('live ' + [math]::Round([double]$m.live.tok_s,1) + ' tok/s, ' + $m.live.generated + ' tok, ' + $m.live.phase) }
+    if ($m.requests -and $m.requests.Count -gt 0) { return ('last ' + [math]::Round([double]$m.requests[0].decode_tok_s,1) + ' tok/s, ' + $m.requests[0].output_tokens + ' tok') }
+  } catch { }
+  return $null
+}
+try {
+  if ($needEnsure) {
+    $up = $false; $modelId = $null
+    try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:21434/v1/models' -TimeoutSec 3; if ($r.data) { $up = $true; $modelId = $r.data[0].id } } catch { $up = $false }
+    if (-not $up) {
+      Write-Host 'ool: Basalt not up, ensuring via ol.exe --ensure (waits for game/media GPU lock)...'
+      & 'F:\backup\windowsapps\installed\ollama\ol\ol.exe' --ensure
+      if ($LASTEXITCODE -ne 0) { Write-Host "ool: ERROR Basalt ensure failed (exit $LASTEXITCODE)" -ForegroundColor Red; exit $LASTEXITCODE }
+      try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:21434/v1/models' -TimeoutSec 3; $modelId = $r.data[0].id } catch { }
+    }
+    # Sync Hermes to whatever best model Basalt currently serves (auto-swap shared with ol)
+    if ($modelId) {
+      $cfg = Join-Path $root 'home\config.yaml'
+      $txt = Get-Content $cfg -Raw
+      if ($txt -notmatch [regex]::Escape($modelId)) {
+        & $hermesExe config set model.default $modelId | Out-Null
+        [Console]::Error.WriteLine('ool: model synced to ' + $modelId)
+      }
+    }
+    # Real-time best-model discovery: background check if stale >18h, never delays startup
+    $state = 'F:\backup\windowsapps\installed\ollama\ol\state\model-check.json'
+    $stale = $true
+    if (Test-Path $state) { if (((Get-Date) - (Get-Item $state).LastWriteTime).TotalHours -lt 18) { $stale = $false } }
+    if ($stale -and $env:OL_MODEL_CHECK -ne '0') {
+      Start-Process -FilePath 'F:\backup\windowsapps\installed\ollama\ol\ol.exe' -ArgumentList '--model-check' -WindowStyle Hidden | Out-Null
+    }
+  }
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  if ($capture) {
+    $out = & $hermesExe @hermesArgs 2>$null | Out-String
+    $code = $LASTEXITCODE; $out = $out.Trim()
+    $toks = Get-LiveTokS
+    if ($code -eq 0 -and $out) { $out | Set-Clipboard; Write-Host $out; [Console]::Error.WriteLine('ool: prompt copied to clipboard, stopped (' + [math]::Round($sw.Elapsed.TotalSeconds,1) + 's, ' + $toks + ')') }
+    else { Write-Host $out; [Console]::Error.WriteLine('ool: /prompt failed exit ' + $code) }
+    exit $code
+  }
+  # Run Hermes as child, poll Basalt live tok/s, show in title always + stderr when not TUI
+  $quoted = @($hermesArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"','\\"') + '"' } else { $_ } })
+  $proc = Start-Process -FilePath $hermesExe -ArgumentList $quoted -NoNewWindow -PassThru
+  $lastShown = ''
+  while (-not $proc.HasExited) {
+    $toks = Get-LiveTokS
+    if ($toks) {
+      try { $host.UI.RawUI.WindowTitle = 'ool Hermes | ' + $toks } catch { }
+      if (-not $isTui -and $toks -ne $lastShown -and $toks.StartsWith('live')) {
+        [Console]::Error.WriteLine('ool: ' + $toks)
+        $lastShown = $toks
+      }
+    }
+    Start-Sleep -Milliseconds 700
+    $proc.Refresh()
+  }
+  $code = $proc.ExitCode
+  $toks = Get-LiveTokS
+  if ($toks) { try { $host.UI.RawUI.WindowTitle = 'ool Hermes | ' + $toks } catch { } }
+  [Console]::Error.WriteLine('ool: ' + [math]::Round($sw.Elapsed.TotalSeconds,1) + 's, ' + $toks)
+  exit $code
+} finally {
+  foreach ($k in $setEnv.Keys) { [Environment]::SetEnvironmentVariable($k,$saved[$k],'Process') }
+}

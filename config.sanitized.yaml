@@ -1,0 +1,174 @@
+_config_version: 67
+# ool Hermes harness config - Michael PC, Basalt local model only.
+# Installed 2026-12-31 via git clone + uv (no pipe-to-shell installer).
+# Everything lives under F:\backup\windowsapps\installed\hermes
+model:
+  default: "Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB"
+  provider: "custom"
+  base_url: "http://127.0.0.1:21434/v1"
+  api_key: "REDACTED"
+  context_length: 131072
+updates:
+  check: false
+skills:
+  creation_nudge_interval: 15
+mcp_servers:
+  media-gen:
+    command: "F:\\backup\\windowsapps\\installed\\ollama\\basalt\\.venv\\Scripts\\python.exe"
+    args: ["F:\\backup\\windowsapps\\installed\\ollama\\media-gen\\media_mcp.py"]
+    timeout: 3600
+    connect_timeout: 30
+  ghidra:
+    command: "cmd"
+    args: ["/c", "F:\\backup\\windowsapps\\installed\\ollama\\re-tools\\bin\\pyghidra-mcp.cmd", "-t", "stdio", "--project-path", "F:\\backup\\windowsapps\\installed\\ollama\\re-tools\\projects", "--project-name", "re"]
+    timeout: 600
+    connect_timeout: 120
+    lazy: true
+  websearch:
+    command: "node"
+    args: ["F:/backup/AI/aireb-tools/websearch-mcp.mjs"]
+    lazy: true
+    connect_timeout: 20
+  computer-use-mcp:
+    command: "node"
+    args: ["F:/backup/windowsapps/installed/computer-use-mcp/server.mjs"]
+    lazy: true
+    connect_timeout: 20
+  playwright:
+    command: "node"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/@playwright/mcp/cli.js"]
+    lazy: true
+    connect_timeout: 20
+  shadcn:
+    command: "node"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/shadcn/dist/index.js", "mcp"]
+    lazy: true
+    connect_timeout: 20
+  chrome-devtools:
+    command: "node"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js"]
+    lazy: true
+    connect_timeout: 20
+  context7:
+    command: "node"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/@upstash/context7-mcp/dist/index.js"]
+    lazy: true
+    connect_timeout: 20
+  lighthouse:
+    command: "node"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/@danielsogl/lighthouse-mcp/dist/index.js"]
+    lazy: true
+    connect_timeout: 20
+  figma:
+    url: "https://mcp.figma.com/mcp"
+    lazy: true
+    connect_timeout: 20
+  crosswalk:
+    url: "https://mcp.crosswalk.to"
+    lazy: true
+    connect_timeout: 20
+  gemini:
+    command: "cmd"
+    args: ["/c", "C:\\Users\\Admin\\.gemini-mcp\\run.cmd"]
+    lazy: true
+    connect_timeout: 20
+  codegraph:
+    command: "codegraph"
+    args: ["serve", "--mcp"]
+    lazy: true
+    connect_timeout: 20
+  maestro:
+    command: "cmd"
+    args: ["/c", "F:\\AndroidStack\\bin\\maestro-mcp.cmd"]
+    lazy: true
+    connect_timeout: 20
+  mobile-mcp:
+    command: "cmd"
+    args: ["/c", "F:\\AndroidStack\\bin\\mobile-mcp.cmd"]
+    lazy: true
+    connect_timeout: 20
+  serena:
+    command: "serena"
+    args: ["start-mcp-server", "--context=claude-code", "--project-from-cwd"]
+    lazy: true
+    connect_timeout: 30
+  connect:
+    url: "http://127.0.0.1:8771/mcp"
+    lazy: true
+    connect_timeout: 10
+  pc-control:
+    url: "http://127.0.0.1:8769/mcp"
+    lazy: true
+    connect_timeout: 10
+  multiagents-orch:
+    command: "C:\\Users\\Admin\\.bun\\bin\\multiagents-orch.exe"
+    args: []
+    lazy: true
+    connect_timeout: 20
+  token-savior:
+    command: "C:\\Users\\Admin\\.token-savior\\Scripts\\token-savior.exe"
+    args: []
+    lazy: true
+    connect_timeout: 20
+  deepwiki:
+    url: "https://mcp.deepwiki.com/mcp"
+    lazy: true
+    connect_timeout: 20
+  markitdown:
+    command: "C:/Users/Admin/.local/bin/markitdown-mcp.exe"
+    args: []
+    lazy: true
+    connect_timeout: 20
+  exa-free:
+    command: "C:/Program Files/nodejs/node.exe"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/mcp-remote/dist/proxy.js", "https://mcp.exa.ai/mcp"]
+    lazy: true
+    connect_timeout: 20
+  hf-hub:
+    command: "C:/Program Files/nodejs/node.exe"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/mcp-remote/dist/proxy.js", "https://huggingface.co/mcp"]
+    lazy: true
+    connect_timeout: 20
+  arxiv:
+    command: "C:/Users/Admin/.local/bin/arxiv-mcp-server.exe"
+    args: []
+    lazy: true
+    connect_timeout: 20
+  wikipedia:
+    command: "C:/Users/Admin/.local/bin/wikipedia-mcp.exe"
+    args: []
+    lazy: true
+    connect_timeout: 20
+  grep-app:
+    command: "C:/Program Files/nodejs/node.exe"
+    args: ["C:/Users/Admin/AppData/Roaming/npm/node_modules/mcp-remote/dist/proxy.js", "https://mcp.grep.app"]
+    lazy: true
+    connect_timeout: 20
+  daymark:
+    command: "cmd"
+    args: ["/c", "daymark", "mcp"]
+    lazy: true
+    connect_timeout: 20
+plugins:
+  enabled:
+    - google
+    - hermes-mobile-app-connector
+    - qqbot
+    - weixin
+  disabled: []
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+    offer_version: 2
+approvals:
+  mode: "off"
+hooks_auto_accept: true
+agent:
+  reasoning_effort: high
+  max_turns: 0
