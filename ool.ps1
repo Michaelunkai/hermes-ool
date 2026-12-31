@@ -80,6 +80,7 @@ try {
     }
   }
   $sw = [Diagnostics.Stopwatch]::StartNew()
+  if (-not $isTui -and $needEnsure) { [Console]::Error.WriteLine('[ool] [x] model ready  [ ] thinking/tools  [ ] answer') }
   if ($capture) {
     $out = & $hermesExe @hermesArgs 2>$null | Out-String
     $code = $LASTEXITCODE; $out = $out.Trim()
@@ -92,18 +93,41 @@ try {
   $quoted = @($hermesArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"','\\"') + '"' } else { $_ } })
   $proc = Start-Process -FilePath $hermesExe -ArgumentList $quoted -NoNewWindow -PassThru
   $lastShown = ''
+  $frames = @('|','/','-','\')
+  $tick = 0
+  $lastPrint = [DateTime]::MinValue
+  $agentLog = Join-Path $root 'home\logs\agent.log'
   while (-not $proc.HasExited) {
+    $tick++
+    $spin = $frames[$tick % 4]
+    $elapsed = [math]::Round($sw.Elapsed.TotalSeconds)
     $toks = Get-LiveTokS
-    if ($toks) {
-      try { $host.UI.RawUI.WindowTitle = 'ool Hermes | ' + $toks } catch { }
-      if (-not $isTui -and $toks -ne $lastShown -and $toks.StartsWith('live')) {
-        [Console]::Error.WriteLine('ool: ' + $toks)
-        $lastShown = $toks
+    $phase = 'working'
+    if ($toks -match 'reading the prompt') { $phase = 'reading prompt' }
+    elseif ($toks -match 'thinking') { $phase = 'thinking' }
+    elseif ($toks -match 'writing a tool call') { $phase = 'writing tool call' }
+    elseif ($toks -match 'answering') { $phase = 'answering' }
+    $tool = ''
+    try {
+      $tail = Get-Content $agentLog -Tail 30 -ErrorAction SilentlyContinue
+      foreach ($ln in $tail) { if ($ln -match 'tool ([a-zA-Z0-9_.-]+) (completed|returned error|failed)') { $cand = $Matches[1]; try { $ts = [DateTime]::Parse($ln.Substring(0,19)); if (((Get-Date) - $ts).TotalMinutes -lt 3) { $tool = $cand } } catch { } } }
+    } catch { }
+    $status = $spin + ' ' + $elapsed + 's | ' + $phase
+    if ($toks) { $status = $status + ' | ' + $toks }
+    if ($tool) { $status = $status + ' | tool: ' + $tool }
+    try { $host.UI.RawUI.WindowTitle = 'ool Hermes | ' + $status } catch { }
+    if (-not $isTui) {
+      $key = $phase + '|' + $tool
+      if ($key -ne $lastShown -or ((Get-Date) - $lastPrint).TotalSeconds -ge 5) {
+        [Console]::Error.WriteLine('[ool] ' + $status)
+        $lastShown = $key
+        $lastPrint = Get-Date
       }
     }
     Start-Sleep -Milliseconds 700
     $proc.Refresh()
   }
+  if (-not $isTui) { [Console]::Error.WriteLine('[ool] [x] model ready  [x] thinking/tools  [x] answer  (' + [math]::Round($sw.Elapsed.TotalSeconds,1) + 's)') }
   # lessons auto-review: learn from this session tool logs (sanitized, non-blocking)
   try { Start-Process -FilePath (Join-Path $root 'venv\Scripts\pythonw.exe') -ArgumentList @((Join-Path $root 'tools\internet\lessons_review.py'), $root) -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'lessons\review-out.txt') -RedirectStandardError (Join-Path $root 'lessons\review-err.txt') | Out-Null } catch { }  $code = $proc.ExitCode
   $toks = Get-LiveTokS
@@ -113,6 +137,8 @@ try {
 } finally {
   foreach ($k in $setEnv.Keys) { [Environment]::SetEnvironmentVariable($k,$saved[$k],'Process') }
 }
+
+
 
 
 

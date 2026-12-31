@@ -1,10 +1,10 @@
 # Learned lessons (auto, sanitized) - loaded every session
-Updated: 2026-12-31T17:34:37+02:00 | lessons: 17 | new log hits this review: 0
+Updated: 2026-12-31T17:43:22+02:00 | lessons: 17 | new log hits this review: 12
 Rule: apply these before acting; never repeat a listed mistake; when a capability is proven here, reuse that exact route next time.
 
 - [browser_cdp x146] Built-in browser tool CDP connect fails (no CDP browser running): do NOT retry it. Switch immediately to Playwright MCP (headless bundled chromium) for JS/interactive pages.
-- [failure_hotspots x94] Most frequent past tool failures: execute_code x32, terminal x29, browser x20, skill_manage x4, web_extract x3. Slow down on these tools, apply the specific lessons above, verify before retrying.
-- [cap_web_search x27] Capability proven: web search works via built-in web_search (ddgs, no key) and internet MCP web_search. Use it first for current facts, cite URLs.
+- [failure_hotspots x106] Most frequent past tool failures: terminal x41, execute_code x32, browser x20, skill_manage x4, web_extract x3. Slow down on these tools, apply the specific lessons above, verify before retrying.
+- [cap_web_search x39] Capability proven: web search works via built-in web_search (ddgs, no key) and internet MCP web_search. Use it first for current facts, cite URLs.
 - [execute_code_quoting x17] execute_code/terminal nested-quote code breaks (EOF/SyntaxError): write code to a .py/.ps1 file with the file tool and run it by path. Never inline complex quoted code.
 - [web_extract_502 x14] web_extract can fail with HTTP 502 from origin: fall back to internet MCP web_fetch (trafilatura), then fetch-mcp, then Playwright MCP. Do not retry web_extract identically.
 - [patch_mismatch x8] patch old_string must match exactly: read_file the target region first, copy exact text incl. whitespace, then patch. On mismatch re-read, never guess.

@@ -64,3 +64,6 @@ and delete this folder. Nothing on C:, nothing on boot.
   in tools\playwright-browsers (PLAYWRIGHT_BROWSERS_PATH set by ool.ps1 + MCP env).
 - Downloads default: hermes\downloads. Legitimate public/authorized content only.
 - Backups: config.yaml.bak-internet-*, ool.ps1.bak-internet-*, SOUL.md.bak-internet-*
+
+## Real-time progress (2026-12-31)
+- Every ool run: checklist ([x] model ready [ ] thinking/tools [ ] answer), spinner + elapsed + phase (reading prompt/thinking/writing tool call/answering) + live tok/s + last tool name, in window title always and stderr for -p/chat (TUI keeps title only so UI is not corrupted). Sanitized: no prompt/content in progress lines.
